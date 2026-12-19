@@ -1,0 +1,53 @@
+name: Build Robin Nano V3.1 firmware
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out printer configuration
+        uses: actions/checkout@v4
+        with:
+          path: project
+
+      - name: Check out Marlin
+        uses: actions/checkout@v4
+        with:
+          repository: MarlinFirmware/Marlin
+          ref: c34c97f64df1435291f0015c5165f8f60a2f19ac
+          path: marlin
+
+      - name: Apply printer configuration
+        run: |
+          cp project/config/Configuration.h marlin/Marlin/Configuration.h
+          cp project/config/Configuration_adv.h marlin/Marlin/Configuration_adv.h
+          cp project/config/pins_MKS_ROBIN_NANO_V3_common.h \
+            marlin/Marlin/src/pins/stm32f4/pins_MKS_ROBIN_NANO_V3_common.h
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install PlatformIO
+        run: python -m pip install platformio
+
+      - name: Build firmware
+        working-directory: marlin
+        run: pio run -e mks_robin_nano_v3_1
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: robin-nano-v3.1-firmware
+          path: marlin/.pio/build/mks_robin_nano_v3_1/*.bin
+          if-no-files-found: error
